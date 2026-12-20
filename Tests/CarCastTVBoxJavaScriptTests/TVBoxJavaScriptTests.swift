@@ -38,3 +38,23 @@ import Testing
         #expect(message.contains("interrupted"))
     }
 }
+
+@Test func runsCatVodFactoryWithShortMethodsAndHomeRecommendations() throws {
+    let source = """
+    export function __jsEvalReturn() {
+        return {
+            init(settings) { this.key = settings.skey; this.ext = settings.ext; },
+            home() { return { class: [{ type_id: this.key }] }; },
+            homeVod() { return { list: [{ vod_id: this.ext }] }; },
+            detail(ids) { return { ids }; }
+        };
+    }
+    """
+    let home = try TVBoxJavaScript.response(from: source, to: .home, extensionValue: "catalog", sourceKey: "example")
+    let detail = try TVBoxJavaScript.response(from: source, to: .detail(ids: ["one", "two"]))
+    let search = try TVBoxJavaScript.response(from: source, to: .search(keyword: "example"))
+    #expect(String(decoding: home, as: UTF8.self).contains("example"))
+    #expect(String(decoding: home, as: UTF8.self).contains("catalog"))
+    #expect(String(decoding: detail, as: UTF8.self) == #"{"ids":"one,two"}"#)
+    #expect(String(decoding: search, as: UTF8.self) == #"{"list":[]}"#)
+}

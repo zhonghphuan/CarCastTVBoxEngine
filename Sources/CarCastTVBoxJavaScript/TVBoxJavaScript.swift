@@ -9,16 +9,16 @@ public enum TVBoxJavaScriptOperation: Sendable {
 
     fileprivate var method: String {
         switch self {
-        case .home: "homeContent"
-        case .search: "searchContent"
-        case .detail: "detailContent"
-        case .playback: "playerContent"
+        case .home: "home"
+        case .search: "search"
+        case .detail: "detail"
+        case .playback: "play"
         }
     }
 
     fileprivate var arguments: [Any] {
         switch self {
-        case .home: [false]
+        case .home: [true]
         case let .search(keyword): [keyword, false, "1"]
         case let .detail(ids): [ids]
         case let .playback(flag, id): [flag, id, [String]()]
@@ -39,7 +39,8 @@ public enum TVBoxJavaScript {
     public static func response(
         from source: String,
         to operation: TVBoxJavaScriptOperation,
-        extensionValue: String = ""
+        extensionValue: String = "",
+        sourceKey: String = ""
     ) throws -> Data {
         guard !source.utf8.contains(0), source.utf8.count <= 2 * 1024 * 1024 else {
             throw TVBoxJavaScriptError.invalidInput
@@ -55,7 +56,9 @@ public enum TVBoxJavaScript {
                 defer { free(error) }
                 throw TVBoxJavaScriptError.scriptFailed(String(cString: error))
             }
-            let inputs = try JSONSerialization.data(withJSONObject: [operation.method, operation.arguments, extensionValue])
+            let inputs = try JSONSerialization.data(withJSONObject: [
+                operation.method, operation.arguments, extensionValue, sourceKey
+            ])
             let expression = "globalThis.carCastCall(...\(String(decoding: inputs, as: UTF8.self)))"
             guard let output = tv_script_call(script, expression, 2) else { throw TVBoxJavaScriptError.invalidResponse }
             defer { free(output) }
@@ -83,11 +86,36 @@ public enum TVBoxJavaScript {
     }
 
     private static let bootstrap = """
-    import spider from 'carcast:spider';
-    globalThis.carCastCall = async (method, args, extension) => {
-        if (typeof spider.init === 'function') await spider.init(extension);
-        if (typeof spider[method] !== 'function') throw new Error('Missing spider method: ' + method);
-        return spider[method](...args);
+    import * as namespace from 'carcast:spider';
+    const aliases = { home: 'homeContent', search: 'searchContent', detail: 'detailContent', play: 'playerContent' };
+    globalThis.carCastCall = async (method, args, extension, key) => {
+        const isFactory = typeof namespace.__jsEvalReturn === 'function';
+        const spider = globalThis.__JS_SPIDER__ ?? (isFactory ? await namespace.__jsEvalReturn()
+            : typeof namespace.default === 'function' ? await namespace.default() : namespace.default);
+        if (!spider) throw new Error('The script exports no spider');
+        if (typeof spider.init === 'function') {
+            await spider.init(isFactory ? { stype: 3, skey: key, ext: extension } : extension);
+        }
+        const usesShortName = typeof spider[method] === 'function';
+        const action = usesShortName ? spider[method] : spider[aliases[method]];
+        if (typeof action !== 'function') {
+            if (method === 'search') return { list: [] };
+            throw new Error('Missing spider method: ' + method);
+        }
+        if (method === 'detail' && usesShortName) args = [args[0].join(',')];
+        const result = await action.apply(spider, args);
+        if (method !== 'home') return result;
+        const recommendations = spider.homeVod ?? spider.homeVideoContent;
+        if (typeof recommendations !== 'function') return result;
+        const home = (typeof result === 'string' && result ? JSON.parse(result) : result) ?? {};
+        try {
+            const raw = await recommendations.call(spider);
+            const videos = typeof raw === 'string' && raw ? JSON.parse(raw) : raw;
+            if (videos?.list?.length) home.list = videos.list;
+        } catch (error) {
+            if (!home.list?.length && !home.class?.length) throw error;
+        }
+        return home;
     };
     """
 }
