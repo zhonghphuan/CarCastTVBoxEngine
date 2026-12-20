@@ -39,9 +39,10 @@ public struct TVBoxSourceDescriptor: Codable, Hashable, Identifiable, Sendable {
     public let resolvedURL: URL?
     public let runtime: TVBoxRuntimeKind
     public let extensionValue: String?
+    public let archiveURL: URL?
 
     public init(key: String, name: String, type: Int?, api: String, resolvedURL: URL?,
-                runtime: TVBoxRuntimeKind, extensionValue: String? = nil) {
+                runtime: TVBoxRuntimeKind, extensionValue: String? = nil, archiveURL: URL? = nil) {
         self.key = key
         self.name = name
         self.type = type
@@ -49,6 +50,7 @@ public struct TVBoxSourceDescriptor: Codable, Hashable, Identifiable, Sendable {
         self.resolvedURL = resolvedURL
         self.runtime = runtime
         self.extensionValue = extensionValue
+        self.archiveURL = archiveURL
         let sourceID = "\(key)\u{0}\(api)\u{0}\(name)"
         id = extensionValue.map { sourceID + "\u{0}" + SHA256.hash(data: Data($0.utf8)).description } ?? sourceID
     }
@@ -105,6 +107,7 @@ public enum TVBoxSubscriptionParser {
             throw TVBoxSubscriptionError.noSources
         }
 
+        let globalSpider = stringValue(root["spider"]).flatMap { resolveArchive($0, relativeTo: origin) }
         var sources: [TVBoxSourceDescriptor] = []
         var seen = Set<String>()
         for raw in rawSites {
@@ -122,6 +125,16 @@ public enum TVBoxSubscriptionParser {
                 resolvedURL = address
             }
             let name = stringValue(raw["name"]) ?? stringValue(raw["key"]) ?? resolvedURL?.host ?? api
+            let archiveURL: URL?
+            if runtime != .jar {
+                archiveURL = nil
+            } else if let declaredArchive = stringValue(raw["jar"]) {
+                archiveURL = resolveArchive(declaredArchive, relativeTo: origin)
+            } else if resolvedURL != nil {
+                archiveURL = resolveArchive(api, relativeTo: origin)
+            } else {
+                archiveURL = globalSpider
+            }
             let source = TVBoxSourceDescriptor(
                 key: key,
                 name: name,
@@ -129,7 +142,8 @@ public enum TVBoxSubscriptionParser {
                 api: api,
                 resolvedURL: resolvedURL,
                 runtime: runtime,
-                extensionValue: stringValue(raw["ext"]) ?? jsonString(raw["ext"])
+                extensionValue: stringValue(raw["ext"]) ?? jsonString(raw["ext"]),
+                archiveURL: archiveURL
             )
             if seen.insert(source.id).inserted { sources.append(source) }
         }
@@ -139,7 +153,7 @@ public enum TVBoxSubscriptionParser {
         return TVBoxSubscription(
             name: stringValue(root["name"]) ?? stringValue(root["title"]),
             origin: origin,
-            globalSpider: stringValue(root["spider"]).flatMap { resolve($0, relativeTo: origin) },
+            globalSpider: globalSpider,
             sources: sources,
             lives: lives
         )
@@ -186,10 +200,16 @@ public enum TVBoxSubscriptionParser {
         return result
     }
 
-    private static func resolve(_ value: String, relativeTo origin: URL) -> URL? {
+    public static func resolveArchive(_ value: String, relativeTo origin: URL?) -> URL? {
+        let address = value.range(of: ";md5;", options: .caseInsensitive).map { String(value[..<$0.lowerBound]) } ?? value
+        guard let url = resolve(address, relativeTo: origin), url.user == nil, url.password == nil else { return nil }
+        return url
+    }
+
+    private static func resolve(_ value: String, relativeTo origin: URL?) -> URL? {
         let raw = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return nil }
-        let address = raw.hasPrefix("//") ? "\(origin.scheme ?? "https"):" + raw : raw
+        let address = raw.hasPrefix("//") ? "\(origin?.scheme ?? "https"):" + raw : raw
         guard let url = URL(string: address, relativeTo: origin)?.absoluteURL,
               ["http", "https"].contains(url.scheme?.lowercased()), url.host != nil else { return nil }
         return url

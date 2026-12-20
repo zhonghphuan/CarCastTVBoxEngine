@@ -6,12 +6,14 @@ import Testing
     let data = Data("""
     {
       "name": "溪云",
-      "spider": "./xiyun1218.jar",
+      "spider": "./xiyun1218.jar;md5;0123456789abcdef0123456789abcdef",
       "sites": [
         {"key":"cms","name":"CMS","type":1,"api":"https://example.com/api"},
         {"key":"js","name":"JS","type":3,"api":"./source.js?version=1"},
         {"key":"py","name":"Python","type":3,"api":"https://example.com/source.py"},
-        {"key":"jar","name":"JAR","type":3,"api":"csp_Demo"}
+        {"key":"jar","name":"JAR","type":3,"api":"csp_Demo"},
+        {"key":"site-archive","name":"Site archive","type":3,"api":"csp_Demo","jar":"./override.jar"},
+        {"key":"archive-api","name":"Archive API","type":3,"api":"./api.jar"}
       ],
       "lives": [{"name":"Live","type":0,"url":"./live.m3u"}]
     }
@@ -24,12 +26,15 @@ import Testing
 
     #expect(subscription.name == "溪云")
     #expect(subscription.globalSpider?.absoluteString == "https://example.com/config/xiyun1218.jar")
-    #expect(subscription.sourceCount == 4)
+    #expect(subscription.sourceCount == 6)
     #expect(subscription.sourceCount(for: .cmsJSON) == 1)
     #expect(subscription.sourceCount(for: .javascript) == 1)
     #expect(subscription.sourceCount(for: .python) == 1)
-    #expect(subscription.sourceCount(for: .jar) == 1)
+    #expect(subscription.sourceCount(for: .jar) == 3)
     #expect(subscription.sources.first(where: { $0.runtime == .jar })?.resolvedURL == nil)
+    #expect(subscription.sources.filter { $0.runtime == .jar }.compactMap { $0.archiveURL?.lastPathComponent }
+        == ["xiyun1218.jar", "override.jar", "api.jar"])
+    #expect(subscription.sources.first(where: { $0.runtime == .javascript })?.archiveURL == nil)
     #expect(subscription.lives.first?.url.absoluteString == "https://example.com/config/live.m3u")
 }
 
