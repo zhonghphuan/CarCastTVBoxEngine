@@ -7,7 +7,8 @@ let package = Package(
     products: [
         .library(name: "CarCastTVBoxEngine", targets: ["CarCastTVBoxEngine"]),
         .library(name: "CarCastTVBoxJavaScript", targets: ["CarCastTVBoxJavaScript"]),
-        .library(name: "CarCastTVBoxPython", targets: ["CarCastTVBoxPython"])
+        .library(name: "CarCastTVBoxPython", targets: ["CarCastTVBoxPython"]),
+        .library(name: "CarCastTVBoxJar", targets: ["CarCastTVBoxJar"])
     ],
     targets: [
         .target(name: "CarCastTVBoxEngine"),
@@ -23,6 +24,7 @@ let package = Package(
         .target(name: "CarCastTVBoxPythonBridge"),
         .target(name: "CarCastTVBoxPython", dependencies: ["CarCastTVBoxEngine", "CarCastTVBoxPythonBridge"],
                 resources: [.copy("Runtime")]),
+        .target(name: "CarCastTVBoxJar", dependencies: ["CarCastTVBoxEngine"]),
         .testTarget(name: "CarCastTVBoxEngineTests", dependencies: ["CarCastTVBoxEngine"]),
         .testTarget(name: "CarCastTVBoxJavaScriptTests", dependencies: ["CarCastTVBoxJavaScript"])
     ]
