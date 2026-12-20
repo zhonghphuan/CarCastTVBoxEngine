@@ -7,4 +7,6 @@ The first migrated layer is complete.
 - CarCast imports this package through `ThirdParty/CarCastTVBoxEngine` and uses it for standard TVBox configuration imports.
 - `swift test` passes for the package, and CarCast's `TVBoxConfigTests` pass with the package linked.
 
-The standalone `CarCastTVBoxJavaScript` product exercises Yingxia's QuickJS bridge using supplied ES modules. It supports CatVod-style home, search, detail and playback calls in memory. DriveCast currently pins the subscription parser and still needs the TVBox script host APIs, the Python and JAR hosts, and end-to-end playback verification.
+The `CarCastTVBoxJavaScript` product runs supplied ES modules through Yingxia's QuickJS bridge. It handles CatVod factory exports, home recommendations, search, details and direct playback resolution. The DriveCast development branch calls the engine from its TVBox catalog and playback paths. An iOS Simulator test imported a fixture, searched it and played its local video through the regular player.
+
+Catalog scripts that call CatVod's network host or import external modules still require those host APIs. The Python and JAR runtime integrations remain open.
