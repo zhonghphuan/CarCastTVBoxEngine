@@ -17,7 +17,7 @@ private extension TVBoxScriptOperation {
     fileprivate var arguments: [Any] {
         switch self {
         case .home: [true]
-        case let .search(keyword): [keyword, false, "1"]
+        case let .search(keyword): [keyword, false, 1]
         case let .detail(ids): [ids]
         case let .playback(flag, id): [flag, id, [String]()]
         }

@@ -7,7 +7,7 @@ import Testing
     export default {
         init(extension) { this.extension = extension; },
         homeContent() { return { class: [{ type_id: 'demo', type_name: this.extension }] }; },
-        searchContent(keyword) { return { list: [{ vod_id: keyword }] }; },
+        searchContent(keyword, quick, page) { return { list: page === 1 ? [{ vod_id: keyword }] : [] }; },
         detailContent(ids) { return JSON.stringify({ ids }); },
         playerContent(flag, id) { return { parse: 0, url: 'https://example.test/' + flag + '/' + id + '.m3u8' }; }
     };
