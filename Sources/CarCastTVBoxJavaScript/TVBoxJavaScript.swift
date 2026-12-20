@@ -1,12 +1,10 @@
+import CarCastTVBoxEngine
 import Foundation
 import YingxiaQuickJS
 
-public enum TVBoxJavaScriptOperation: Sendable {
-    case home
-    case search(keyword: String)
-    case detail(ids: [String])
-    case playback(flag: String, id: String)
+public typealias TVBoxJavaScriptOperation = TVBoxScriptOperation
 
+private extension TVBoxScriptOperation {
     fileprivate var method: String {
         switch self {
         case .home: "home"

@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.iOS(.v18), .macOS(.v10_15)],
     products: [
         .library(name: "CarCastTVBoxEngine", targets: ["CarCastTVBoxEngine"]),
-        .library(name: "CarCastTVBoxJavaScript", targets: ["CarCastTVBoxJavaScript"])
+        .library(name: "CarCastTVBoxJavaScript", targets: ["CarCastTVBoxJavaScript"]),
+        .library(name: "CarCastTVBoxPython", targets: ["CarCastTVBoxPython"])
     ],
     targets: [
         .target(name: "CarCastTVBoxEngine"),
@@ -18,7 +19,10 @@ let package = Package(
             publicHeadersPath: "include",
             cSettings: [.define("_GNU_SOURCE"), .define("QUICKJS_NG_BUILD"), .define("NDEBUG")]
         ),
-        .target(name: "CarCastTVBoxJavaScript", dependencies: ["YingxiaQuickJS"]),
+        .target(name: "CarCastTVBoxJavaScript", dependencies: ["CarCastTVBoxEngine", "YingxiaQuickJS"]),
+        .target(name: "CarCastTVBoxPythonBridge"),
+        .target(name: "CarCastTVBoxPython", dependencies: ["CarCastTVBoxEngine", "CarCastTVBoxPythonBridge"],
+                resources: [.copy("Runtime")]),
         .testTarget(name: "CarCastTVBoxEngineTests", dependencies: ["CarCastTVBoxEngine"]),
         .testTarget(name: "CarCastTVBoxJavaScriptTests", dependencies: ["CarCastTVBoxJavaScript"])
     ]
