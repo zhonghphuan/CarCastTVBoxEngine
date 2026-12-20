@@ -7,3 +7,9 @@ The subscription parser classifies TVBox sources and resolves their addresses. T
 ## License
 
 This component is licensed under GPL-3.0. The complete license text is in [LICENSE](LICENSE). Yingxia source and runtime attribution is recorded in [NOTICE.md](NOTICE.md).
+
+## Optional Apple JVM
+
+Build JavaHost and package the Apple runtime in the pinned Yingxia checkout listed in the notices. Run its `Scripts/build-java-host.sh` followed by `Scripts/package-apple-runtime.sh ios-simulator` or `Scripts/package-apple-runtime.sh ios`. From the app checkout, run this package’s `Scripts/stage-ios-jvm.sh <Yingxia checkout> <ios-simulator or ios> .drivecast-private/tvbox-java`. DriveCast uses the staged static library and copies the Java runtime data into its app bundle.
+
+`Scripts/build-dex-fixture.sh` compiles the app-owned CatVod source under `Tests/AppleJVM` with the Android SDK’s `d8`. The fixture exercises DEX loading without a third-party subscription or account.

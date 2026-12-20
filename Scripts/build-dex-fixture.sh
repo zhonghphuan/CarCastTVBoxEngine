@@ -18,4 +18,5 @@ trap 'rm -rf "$scratch"' EXIT
 mkdir "$scratch/dex"
 javac --release 8 -cp "$host/host.jar:$host/lib/*" -d "$scratch" "$engine/Tests/AppleJVM/DriveCastFixture.java"
 "$d8" --min-api 23 --classpath "$host/host.jar" --output "$scratch/dex" "$scratch/com/github/catvod/spider/DriveCastFixture.class"
-(cd "$scratch/dex" && zip -q "$output" classes.dex)
+TZ=UTC touch -t 198001010000 "$scratch/dex/classes.dex"
+(cd "$scratch/dex" && TZ=UTC zip -X -q "$output" classes.dex)
