@@ -11,4 +11,6 @@ The `CarCastTVBoxJavaScript` product runs supplied ES modules through Yingxia's 
 
 Catalog scripts that call CatVod's network host or import external modules still require those host APIs.
 
-The Apple Python smoke test links BeeWare's pinned CPython framework and invokes a test spider on an Apple silicon iOS Simulator. Run `bash Scripts/smoke-ios-python.sh <archive> <simulator UDID>` with the upstream-pinned [BeeWare 3.14-b13 iOS archive](https://github.com/beeware/Python-Apple-support/releases/tag/3.14-b13). The Python and JAR runtime integrations remain open.
+The Apple Python smoke test links BeeWare's pinned CPython framework and invokes a test spider on an Apple silicon iOS Simulator. Run `bash Scripts/smoke-ios-python.sh <archive> <simulator UDID>` with the upstream-pinned iOS archive. [BeeWare 3.14-b13 iOS archive](https://github.com/beeware/Python-Apple-support/releases/tag/3.14-b13)
+
+`CarCastTVBoxPython` exposes CatVod home, search, detail and direct playback calls for approved Python revisions. Stage the Python framework and standard library with `bash Scripts/stage-ios-python.sh <archive> <new staging directory>`. Python scripts run with the application's permissions, so the app approves the script contents before dispatching them. App-specific site dependencies and JAR support remain open.
