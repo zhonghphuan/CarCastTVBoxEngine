@@ -2,7 +2,7 @@
 
 GPL-3.0 TVBox configuration and runtime boundary for CarCast on Apple platforms.
 
-This package is being migrated from [Yingxia](https://github.com/jo32/tvbox-silicon), commit `242ba05`. The initial layer parses TVBox subscriptions without executing source code. Later runtime layers will add the on-device JavaScript, Python and JAR hosts behind the public boundary in this package.
+The subscription parser classifies TVBox sources and resolves their addresses. The optional `CarCastTVBoxJavaScript` product runs supplied CatVod-style ES modules with Yingxia's QuickJS bridge. Its module loader serves the supplied script and its host has no filesystem or network access. The standalone JavaScript product is exercised by local fixtures with `swift test`. [Yingxia](https://github.com/jo32/tvbox-silicon)
 
 ## License
 
