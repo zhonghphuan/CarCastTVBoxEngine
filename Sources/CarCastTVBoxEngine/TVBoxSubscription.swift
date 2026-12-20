@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 public enum TVBoxRuntimeKind: String, Codable, Hashable, Sendable {
     case cmsXML
@@ -8,6 +9,25 @@ public enum TVBoxRuntimeKind: String, Codable, Hashable, Sendable {
     case python
     case jar
     case unknown
+
+    public init(api: String, type: Int?) {
+        let identifier = api.lowercased()
+        let path = URLComponents(string: api)?.path.lowercased() ?? identifier
+        if identifier.hasPrefix("csp_") || path.hasSuffix(".jar") {
+            self = .jar
+        } else if path.hasSuffix(".js") || path.hasSuffix(".js.md5") || path.hasSuffix(".mjs") {
+            self = .javascript
+        } else if identifier.hasPrefix("py_") || path.hasSuffix(".py") {
+            self = .python
+        } else {
+            switch type {
+            case 0: self = .cmsXML
+            case 1: self = .cmsJSON
+            case 4: self = .t4
+            default: self = .unknown
+            }
+        }
+    }
 }
 
 public struct TVBoxSourceDescriptor: Codable, Hashable, Identifiable, Sendable {
@@ -29,7 +49,8 @@ public struct TVBoxSourceDescriptor: Codable, Hashable, Identifiable, Sendable {
         self.resolvedURL = resolvedURL
         self.runtime = runtime
         self.extensionValue = extensionValue
-        id = "\(key)\u{0}\(api)\u{0}\(name)"
+        let sourceID = "\(key)\u{0}\(api)\u{0}\(name)"
+        id = extensionValue.map { sourceID + "\u{0}" + SHA256.hash(data: Data($0.utf8)).description } ?? sourceID
     }
 }
 
@@ -89,9 +110,8 @@ public enum TVBoxSubscriptionParser {
         for raw in rawSites {
             guard let api = stringValue(raw["api"]) else { continue }
             let key = stringValue(raw["key"]) ?? api
-            let name = stringValue(raw["name"]) ?? stringValue(raw["key"]) ?? api
             let type = integerValue(raw["type"])
-            let runtime = runtime(for: api, type: type)
+            let runtime = TVBoxRuntimeKind(api: api, type: type)
             let resolvedURL: URL?
             if api.lowercased().hasPrefix("csp_") {
                 resolvedURL = nil
@@ -101,17 +121,17 @@ public enum TVBoxSubscriptionParser {
                 }
                 resolvedURL = address
             }
-            let identity = "\(key)\u{0}\(api)\u{0}\(name)"
-            guard seen.insert(identity).inserted else { continue }
-            sources.append(TVBoxSourceDescriptor(
+            let name = stringValue(raw["name"]) ?? stringValue(raw["key"]) ?? resolvedURL?.host ?? api
+            let source = TVBoxSourceDescriptor(
                 key: key,
                 name: name,
                 type: type,
                 api: api,
                 resolvedURL: resolvedURL,
                 runtime: runtime,
-                extensionValue: jsonString(raw["ext"])
-            ))
+                extensionValue: stringValue(raw["ext"]) ?? jsonString(raw["ext"])
+            )
+            if seen.insert(source.id).inserted { sources.append(source) }
         }
         guard !sources.isEmpty else { throw TVBoxSubscriptionError.noSources }
 
@@ -148,20 +168,6 @@ public enum TVBoxSubscriptionParser {
             if bytes[(index - 8)..<index].allSatisfy(isAlphaNumeric) { return index + 2 }
         }
         return nil
-    }
-
-    private static func runtime(for api: String, type: Int?) -> TVBoxRuntimeKind {
-        let value = api.lowercased()
-        if value.hasPrefix("csp_") { return .jar }
-        if value.hasSuffix(".js") || value.hasSuffix(".js.md5") { return .javascript }
-        if value.hasSuffix(".py") || value.hasPrefix("py_") { return .python }
-        switch type {
-        case 0: return .cmsXML
-        case 1: return .cmsJSON
-        case 4: return .t4
-        case 3: return .unknown
-        default: return .unknown
-        }
     }
 
     private static func parseLives(_ value: Any?, relativeTo origin: URL) -> [TVBoxLiveDescriptor] {

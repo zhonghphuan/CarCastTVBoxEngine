@@ -9,7 +9,7 @@ import Testing
       "spider": "./xiyun1218.jar",
       "sites": [
         {"key":"cms","name":"CMS","type":1,"api":"https://example.com/api"},
-        {"key":"js","name":"JS","type":3,"api":"./source.js"},
+        {"key":"js","name":"JS","type":3,"api":"./source.js?version=1"},
         {"key":"py","name":"Python","type":3,"api":"https://example.com/source.py"},
         {"key":"jar","name":"JAR","type":3,"api":"csp_Demo"}
       ],
@@ -45,4 +45,19 @@ import Testing
         origin: URL(string: "https://example.com/config.json")!
     )
     #expect(subscription.sources.map(\.name) == ["哔哩音乐", "哔哩听书"])
+}
+
+@Test func keepsDifferentT4ExtensionsForTheSameEndpoint() throws {
+    let data = Data("""
+    {"sites":[
+      {"key":"source","type":4,"api":"./api","ext":"./a.json"},
+      {"key":"source","type":4,"api":"./api","ext":"./b.json"}
+    ]}
+    """.utf8)
+    let origin = try #require(URL(string: "https://example.com/config.json"))
+    let sources = try TVBoxSubscriptionParser.parse(data, origin: origin).sources
+
+    #expect(sources.map(\.extensionValue) == ["./a.json", "./b.json"])
+    #expect(sources.first?.name == "source")
+    #expect(Set(sources.map(\.id)).count == 2)
 }
