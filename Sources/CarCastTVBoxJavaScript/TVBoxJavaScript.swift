@@ -31,57 +31,75 @@ public enum TVBoxJavaScriptError: Error, Sendable {
     case scriptFailed(String)
 }
 
-/// Runs a supplied CatVod-style ES module on a single thread. The module receives only its
-/// arguments and the JavaScript standard library. The host provides no I/O or external modules.
+/// Runs CatVod-style ES modules in QuickJS. Network access is available only through
+/// the supplied transport. Without a transport the module is self-contained.
 public enum TVBoxJavaScript {
+    public typealias Transport = (_ request: URLRequest, _ followsRedirects: Bool) throws -> (Data, HTTPURLResponse)
+
     public static func response(
         from source: String,
         to operation: TVBoxJavaScriptOperation,
         extensionValue: String = "",
-        sourceKey: String = ""
+        sourceKey: String = "",
+        scriptURL: URL? = nil,
+        transport: Transport? = nil
     ) throws -> Data {
         guard !source.utf8.contains(0), source.utf8.count <= 2 * 1024 * 1024 else {
             throw TVBoxJavaScriptError.invalidInput
         }
-        return try source.withCString { sourceBytes in
-            // The VM and callback are synchronous, so the source pointer remains alive until free.
-            let opaque = UnsafeMutableRawPointer(mutating: sourceBytes)
-            guard let script = tv_script_create(opaque, host, 32 * 1024 * 1024, 512 * 1024) else {
-                throw TVBoxJavaScriptError.unavailable
-            }
-            defer { tv_script_free(script) }
-            if let error = tv_script_module(script, "carcast:runner", bootstrap, 1) {
-                defer { free(error) }
-                throw TVBoxJavaScriptError.scriptFailed(String(cString: error))
-            }
-            let inputs = try JSONSerialization.data(withJSONObject: [
-                operation.method, operation.arguments, extensionValue, sourceKey
-            ])
-            let expression = "globalThis.carCastCall(...\(String(decoding: inputs, as: UTF8.self)))"
-            guard let output = tv_script_call(script, expression, 2) else { throw TVBoxJavaScriptError.invalidResponse }
-            defer { free(output) }
-            let envelope = try JSONSerialization.jsonObject(with: Data(String(cString: output).utf8)) as? [String: Any]
-            if let error = envelope?["error"] as? String { throw TVBoxJavaScriptError.scriptFailed(error) }
-            if let json = envelope?["value"] as? String { return Data(json.utf8) }
-            guard let object = envelope?["value"], JSONSerialization.isValidJSONObject(object) else {
-                throw TVBoxJavaScriptError.invalidResponse
-            }
-            return try JSONSerialization.data(withJSONObject: object)
+        let context = Unmanaged.passRetained(TVBoxJavaScriptHost(source: source, scriptURL: scriptURL, transport: transport))
+        defer { context.release() }
+        let opaque = context.toOpaque()
+        guard let script = tv_script_create(opaque, host, 32 * 1024 * 1024, 512 * 1024) else {
+            throw TVBoxJavaScriptError.unavailable
         }
+        defer { tv_script_free(script) }
+        let setupTimeout = transport == nil ? 1 : context.takeUnretainedValue().remainingTime
+        if let error = tv_script_module(script, "carcast:runner", prelude, 1) {
+            defer { free(error) }
+            throw TVBoxJavaScriptError.scriptFailed(String(cString: error))
+        }
+        if let error = tv_script_module(script, "carcast:bootstrap", bootstrap, setupTimeout) {
+            defer { free(error) }
+            throw TVBoxJavaScriptError.scriptFailed(String(cString: error))
+        }
+        let inputs = try JSONSerialization.data(withJSONObject: [
+            operation.method, operation.arguments, extensionValue, sourceKey
+        ])
+        let expression = "globalThis.carCastCall(...\(String(decoding: inputs, as: UTF8.self)))"
+        let runTimeout = transport == nil ? 2 : context.takeUnretainedValue().remainingTime
+        guard runTimeout > 0, let output = tv_script_call(script, expression, runTimeout) else {
+            throw TVBoxJavaScriptError.invalidResponse
+        }
+        defer { free(output) }
+        let envelope = try JSONSerialization.jsonObject(with: Data(String(cString: output).utf8)) as? [String: Any]
+        if let error = envelope?["error"] as? String { throw TVBoxJavaScriptError.scriptFailed(error) }
+        if let json = envelope?["value"] as? String { return Data(json.utf8) }
+        guard let object = envelope?["value"], JSONSerialization.isValidJSONObject(object) else {
+            throw TVBoxJavaScriptError.invalidResponse
+        }
+        return try JSONSerialization.data(withJSONObject: object)
     }
 
-    private static let host: TVScriptHost = { source, operation, argument in
-        guard let source, let operation, let argument else { return nil }
-        let request = String(cString: argument)
-        switch String(cString: operation) {
-        case "resolve" where request == "carcast:runner\ncarcast:spider":
-            return strdup("carcast:spider")
-        case "module" where request == "carcast:spider":
-            return strdup(source.assumingMemoryBound(to: CChar.self))
-        default:
+    private static let host: TVScriptHost = { context, operation, argument in
+        guard let context, let operation, let argument else { return nil }
+        let host = Unmanaged<TVBoxJavaScriptHost>.fromOpaque(context).takeUnretainedValue()
+        guard let response = host.reply(to: String(cString: operation), argument: String(cString: argument)) else {
             return nil
         }
+        return strdup(response)
     }
+
+    private static let prelude = """
+    const request = (address, options = {}) => {
+        const reply = __host('http', JSON.stringify({ ...options, url: String(address) }));
+        return reply == null ? { code: 0, headers: {}, content: '' } : JSON.parse(reply);
+    };
+    globalThis.req = request;
+    globalThis._http = request;
+    globalThis.http = (address, options = {}) => options.async === false
+        ? request(address, options) : Promise.resolve(request(address, options));
+    """
 
     private static let bootstrap = """
     import * as namespace from 'carcast:spider';

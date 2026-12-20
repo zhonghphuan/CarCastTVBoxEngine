@@ -2,7 +2,7 @@
 
 GPL-3.0 TVBox configuration and runtime boundary for CarCast on Apple platforms.
 
-The subscription parser classifies TVBox sources and resolves their addresses. The optional `CarCastTVBoxJavaScript` product runs supplied CatVod-style ES modules with Yingxia's QuickJS bridge. Its module loader serves the supplied script and its host has no filesystem or network access. The standalone JavaScript product is exercised by local fixtures with `swift test`. [Yingxia](https://github.com/jo32/tvbox-silicon)
+The subscription parser classifies TVBox sources and resolves their addresses. The optional `CarCastTVBoxJavaScript` product runs supplied CatVod-style ES modules with Yingxia's QuickJS bridge. Callers can supply an HTTPS transport for CatVod requests and module imports. The runtime has no filesystem API. Run the local JavaScript fixtures with `swift test`. The optional `CarCastTVBoxPython` product is for trusted scripts and requires a staged Apple CPython runtime. See [Migration status](MIGRATION_STATUS.md). [Yingxia](https://github.com/jo32/tvbox-silicon)
 
 ## License
 

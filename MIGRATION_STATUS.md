@@ -9,7 +9,7 @@ The first migrated layer is complete.
 
 The `CarCastTVBoxJavaScript` product runs supplied ES modules through Yingxia's QuickJS bridge. It handles CatVod factory exports, home recommendations, search, details and direct playback resolution. The DriveCast development branch calls the engine from its TVBox catalog and playback paths. An iOS Simulator test imported a fixture, searched it and played its local video through the regular player.
 
-Catalog scripts that call CatVod's network host or import external modules still require those host APIs.
+The JavaScript host supports HTTPS ES module imports and CatVod request options for text responses, JSON and form bodies, and base64 responses through a caller-supplied transport. The host limits runtime, request count and response bytes. The app uses an ephemeral session and limits request redirects to the same HTTPS origin.
 
 The Apple Python smoke test links BeeWare's pinned CPython framework and invokes a test spider on an Apple silicon iOS Simulator. Run `bash Scripts/smoke-ios-python.sh <archive> <simulator UDID>` with the upstream-pinned iOS archive. [BeeWare 3.14-b13 iOS archive](https://github.com/beeware/Python-Apple-support/releases/tag/3.14-b13)
 
