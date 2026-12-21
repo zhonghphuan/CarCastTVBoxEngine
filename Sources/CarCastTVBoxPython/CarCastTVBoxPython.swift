@@ -80,7 +80,8 @@ private extension TVBoxScriptOperation {
 
     var pythonArguments: [Any] {
         switch self {
-        case .home: [true]
+        // The home view only needs recommendations, not each category's filters.
+        case .home: [false]
         case let .search(keyword): [keyword, false, "1"]
         case let .detail(ids): [ids]
         case let .playback(flag, id): [flag, id, [String]()]

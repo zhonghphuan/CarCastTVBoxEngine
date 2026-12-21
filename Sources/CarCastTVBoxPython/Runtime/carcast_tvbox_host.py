@@ -2,8 +2,14 @@
 
 import inspect
 import json
+import os
 import sys
 import time
+
+# The isolated interpreter skips site.py. Load only the app's bundled packages.
+_packages = os.path.join(os.path.dirname(sys.executable), "PythonHost", "site-packages")
+if os.path.isdir(_packages) and _packages not in sys.path:
+    sys.path.append(_packages)
 
 
 def _invoke(method, arguments):
@@ -20,7 +26,7 @@ def _invoke(method, arguments):
 
 def handle(message):
     previous_trace = sys.gettrace()
-    stop = time.monotonic() + 5
+    stop = time.monotonic() + 15
 
     def check_time(frame, event, arg):
         if time.monotonic() >= stop:
@@ -52,6 +58,8 @@ def handle(message):
         if len(encoded.encode("utf-8")) > 2 * 1024 * 1024:
             raise ValueError("Spider response exceeded the data budget")
         return json.dumps({"result": encoded})
+    except ModuleNotFoundError as error:
+        return json.dumps({"error": "Missing Python module: " + str(error.name)})
     except (Exception, SystemExit) as error:
         return json.dumps({"error": type(error).__name__})
     finally:

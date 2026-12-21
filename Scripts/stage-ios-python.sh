@@ -2,12 +2,31 @@
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-    echo "Usage: bash Scripts/stage-ios-python.sh <BeeWare iOS 3.14-b13 archive> <new staging directory>" >&2
+    echo "Usage: bash Scripts/stage-ios-python.sh <Yingxia build/ApplePython or BeeWare iOS 3.14-b13 archive> <new staging directory>" >&2
     exit 2
 fi
 
 archive="$1"
 stage="$2"
+if [ -d "$archive" ]; then
+    for platform in iphoneos iphonesimulator; do
+        runtime="$archive/$platform"
+        test -f "$runtime/Frameworks/Python.framework/Python"
+        test -d "$runtime/python/lib/python3.14/encodings"
+        test -f "$runtime/PythonHost/site-packages/requests/__init__.py"
+        test -f "$runtime/Frameworks/lxml.etree.framework/lxml.etree"
+    done
+    mkdir "$stage"
+    for platform in iphoneos iphonesimulator; do
+        runtime="$archive/$platform"
+        destination="$stage/$platform"
+        mkdir -p "$destination/PythonHost/site-packages"
+        rsync -a "$runtime/Frameworks" "$runtime/python" "$destination/"
+        rsync -a "$runtime/PythonHost/site-packages/" "$destination/PythonHost/site-packages/"
+    done
+    exit 0
+fi
+
 printf '%s  %s\n' ce1c68affa1cbd9c5611a0f4a013e412f14a760cf22c6bb58cfb4d893073bd45 "$archive" | shasum -a 256 -c -
 workspace="$(mktemp -d "${TMPDIR:-/tmp}/carcast-python-stage.XXXXXX")"
 trap '/usr/bin/python3 -c "import shutil, sys; shutil.rmtree(sys.argv[1])" "$workspace"' EXIT

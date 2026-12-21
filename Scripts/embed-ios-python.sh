@@ -9,7 +9,11 @@ if [ ! -d "$runtime" ]; then
 fi
 
 mkdir -p "$app/python" "$app/Frameworks"
-rsync -a "$runtime/python/" "$app/python/"
+rsync -a --delete "$runtime/python/" "$app/python/"
+if [ -d "$runtime/PythonHost/site-packages" ]; then
+    mkdir -p "$app/PythonHost"
+    rsync -a --delete "$runtime/PythonHost/" "$app/PythonHost/"
+fi
 shopt -s nullglob
 for framework in "$runtime/Frameworks/"*.framework; do
     target="$app/Frameworks/$(basename "$framework")"
