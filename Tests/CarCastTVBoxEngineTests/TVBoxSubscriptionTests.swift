@@ -2,6 +2,20 @@ import Foundation
 import Testing
 @testable import CarCastTVBoxEngine
 
+@Test func preservesSearchEligibilityWithoutDroppingBrowseOnlySites() throws {
+    let data = Data(#"""
+    {"sites":[
+        {"name":"Browse only","api":"csp_List","searchable":0},
+        {"name":"Search","api":"./source.py","searchable":"1"},
+        {"name":"Default","api":"./source.js"},
+        {"name":"Disabled","api":"csp_Demo","searchable":false}
+    ]}
+    """#.utf8)
+    let origin = try #require(URL(string: "https://example.com/test.json"))
+    let sources = try TVBoxSubscriptionParser.parse(data, origin: origin).sources
+    #expect(sources.map(\.searchable) == [false, true, nil, false])
+}
+
 @Test func parsesXiyunSourceKindsAndLives() throws {
     let data = Data("""
     {

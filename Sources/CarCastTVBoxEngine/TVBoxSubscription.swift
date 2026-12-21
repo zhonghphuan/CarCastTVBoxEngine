@@ -40,9 +40,11 @@ public struct TVBoxSourceDescriptor: Codable, Hashable, Identifiable, Sendable {
     public let runtime: TVBoxRuntimeKind
     public let extensionValue: String?
     public let archiveURL: URL?
+    public let searchable: Bool?
 
     public init(key: String, name: String, type: Int?, api: String, resolvedURL: URL?,
-                runtime: TVBoxRuntimeKind, extensionValue: String? = nil, archiveURL: URL? = nil) {
+                runtime: TVBoxRuntimeKind, extensionValue: String? = nil, archiveURL: URL? = nil,
+                searchable: Bool? = nil) {
         self.key = key
         self.name = name
         self.type = type
@@ -51,6 +53,7 @@ public struct TVBoxSourceDescriptor: Codable, Hashable, Identifiable, Sendable {
         self.runtime = runtime
         self.extensionValue = extensionValue
         self.archiveURL = archiveURL
+        self.searchable = searchable
         let sourceID = "\(key)\u{0}\(api)\u{0}\(name)"
         id = extensionValue.map { sourceID + "\u{0}" + SHA256.hash(data: Data($0.utf8)).description } ?? sourceID
     }
@@ -143,7 +146,8 @@ public enum TVBoxSubscriptionParser {
                 resolvedURL: resolvedURL,
                 runtime: runtime,
                 extensionValue: stringValue(raw["ext"]) ?? jsonString(raw["ext"]),
-                archiveURL: archiveURL
+                archiveURL: archiveURL,
+                searchable: searchFlag(raw["searchable"])
             )
             if seen.insert(source.id).inserted { sources.append(source) }
         }
@@ -222,6 +226,11 @@ public enum TVBoxSubscriptionParser {
             return trimmed.isEmpty ? nil : trimmed
         }
         return nil
+    }
+
+    public static func searchFlag(_ value: Any?) -> Bool? {
+        if let flag = integerValue(value) { return flag != 0 }
+        return stringValue(value).flatMap { Bool($0.lowercased()) }
     }
 
     private static func integerValue(_ value: Any?) -> Int? {
